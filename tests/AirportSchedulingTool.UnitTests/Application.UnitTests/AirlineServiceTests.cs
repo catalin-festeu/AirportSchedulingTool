@@ -43,8 +43,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var response = result.Value;
             Assert.Equal("RO", response.Code);
             Assert.Equal("TAROM", response.Name);
-            repository.Verify(value => value.Add(It.Is<Airline>(airline =>
-                airline.Id == response.Id && airline.Code.Value == response.Code && airline.Name == response.Name)),
+            repository.Verify(value => value.AddAsync(It.Is<Airline>(airline =>
+                airline.Id == response.Id && airline.Code.Value == response.Code && airline.Name == response.Name), cancellation.Token),
                 Times.Once);
             unitOfWork.Verify(value => value.SaveChangesAsync(cancellation.Token), Times.Once);
         }
@@ -64,7 +64,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
 
             // Assert
             Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
-            repository.Verify(value => value.Add(It.IsAny<Airline>()), Times.Never);
+            repository.Verify(value => value.AddAsync(It.IsAny<Airline>(), It.IsAny<CancellationToken>()), Times.Never);
             unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

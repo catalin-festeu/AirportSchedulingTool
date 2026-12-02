@@ -48,8 +48,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var response = result.Value;
             Assert.Equal(new FlightResponse(response.Id, airline.Id, "RO021", "OTP", "LHR"), response);
             _airlineRepository.Verify(value => value.GetByIdAsync(airline.Id, cancellation.Token), Times.Once);
-            _repository.Verify(value => value.Add(It.Is<Flight>(flight =>
-                flight.Id == response.Id && flight.AirlineId == airline.Id && flight.FlightNumber.Value == response.FlightNumber)),
+            _repository.Verify(value => value.AddAsync(It.Is<Flight>(flight =>
+                flight.Id == response.Id && flight.AirlineId == airline.Id && flight.FlightNumber.Value == response.FlightNumber), cancellation.Token),
                 Times.Once);
             _unitOfWork.Verify(value => value.SaveChangesAsync(cancellation.Token), Times.Once);
         }
@@ -73,7 +73,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
 
             // Assert
             Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
-            _repository.Verify(value => value.Add(It.IsAny<Flight>()), Times.Never);
+            _repository.Verify(value => value.AddAsync(It.IsAny<Flight>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -92,7 +92,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             // Assert
             Assert.True(result.IsFailure);
             Assert.Equal(AirlineErrors.NotFound, result.Error);
-            _repository.Verify(value => value.Add(It.IsAny<Flight>()), Times.Never);
+            _repository.Verify(value => value.AddAsync(It.IsAny<Flight>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 

@@ -1,6 +1,7 @@
 using AirportSchedulingTool.Application.Abstractions;
 using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Application.Common.Results;
+using AirportSchedulingTool.Application.Common.Validation;
 using AirportSchedulingTool.Application.Errors;
 using AirportSchedulingTool.Application.Exceptions;
 using AirportSchedulingTool.Application.Queries;
@@ -13,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AirportSchedulingTool.Application.Services
 {
-    public sealed class AircraftService(
+    public class AircraftService(
         IAircraftRepository repository,
         IAirlineRepository airlineRepository,
         IUnitOfWork unitOfWork,
@@ -21,23 +22,30 @@ namespace AirportSchedulingTool.Application.Services
         IValidator<ListAircraftQuery> listValidator,
         ILogger<AircraftService> logger)
     {
+        public async Task<Result<AircraftResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var aircraft = await repository.GetByIdAsync(id, cancellationToken);
+            if (aircraft is null)
+            {
+                return Result<AircraftResponse>.Failure(AircraftErrors.NotFound);
+            }
+
+            var airline = await airlineRepository.GetByIdAsync(aircraft.AirlineCodeId, cancellationToken);
+            return airline is null
+                ? Result<AircraftResponse>.Failure(AirlineErrors.NotFound)
+                : Result<AircraftResponse>.Success(ToResponse(aircraft, airline));
+        }
+
         public async Task<Result<AircraftResponse>> CreateAsync(
             CreateAircraftCommand command, CancellationToken cancellationToken)
         {
             await createValidator.ValidateAndThrowAsync(command, cancellationToken);
 
-            if (!IataAircraftCode.TryCreate(command.AircraftCode, out var aircraftCode))
-            {
-                throw new ValidationException([
-                    new ValidationFailure(nameof(command.AircraftCode), "Enter a valid IATA aircraft code.")
-                ]);
-            }
+            var aircraftCode = IataCodeParser.ParseAircraftCode(command.AircraftCode, nameof(command.AircraftCode));
 
             if (!TailNumber.TryCreate(command.TailNumber, out var tailNumber))
             {
-                throw new ValidationException([
-                    new ValidationFailure(nameof(command.TailNumber), "Enter a valid aircraft tail number.")
-                ]);
+                throw new ValidationException([new ValidationFailure(nameof(command.TailNumber), "Enter a valid aircraft tail number.")]);
             }
 
             var airline = await airlineRepository.GetByIdAsync(command.AirlineId, cancellationToken);
@@ -47,7 +55,7 @@ namespace AirportSchedulingTool.Application.Services
             }
 
             var aircraft = new Aircraft(command.Model, aircraftCode, airline.Id, tailNumber, command.SeatCapacity);
-            repository.Add(aircraft);
+            await repository.AddAsync(aircraft, cancellationToken);
 
             try
             {

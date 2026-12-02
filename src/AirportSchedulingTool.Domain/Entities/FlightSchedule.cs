@@ -33,10 +33,6 @@ namespace AirportSchedulingTool.Domain.Entities
                 throw new ArgumentException("A valid aircraft must be assigned for a flight");
             }
             
-            var startingDate = DateTimeOffset.UtcNow.AddDays(7);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(departureUtc, startingDate);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(arrivalUtc, startingDate);
-
             if(departureUtc >= arrivalUtc)
             {
                 throw new DomainException("Arrival must be later than the departure");

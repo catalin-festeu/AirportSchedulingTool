@@ -6,16 +6,19 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
 {
     public class AirlineRepository(AirportDbContext dbContext) : IAirlineRepository
     {
-        public void Add(Airline airline) => dbContext.Airlines.Add(airline);
-
-        public Task<Airline?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public async Task AddAsync(Airline airline, CancellationToken cancellationToken)
         {
-            return dbContext.Airlines.AsNoTracking().FirstOrDefaultAsync(airline => airline.Id == id, cancellationToken);
+            await dbContext.Airlines.AddAsync(airline, cancellationToken);
         }
 
-        public Task<List<Airline>> ListAsync(CancellationToken cancellationToken)
+        public async Task<Airline?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
-            return dbContext.Airlines
+            return await dbContext.Airlines.AsNoTracking().FirstOrDefaultAsync(airline => airline.Id == id, cancellationToken);
+        }
+
+        public async Task<List<Airline>> ListAsync(CancellationToken cancellationToken)
+        {
+            return await dbContext.Airlines
                 .AsNoTracking()
                 .OrderBy(airline => airline.Name)
                 .ThenBy(airline => airline.Id)

@@ -4,6 +4,7 @@ namespace AirportSchedulingTool.Application.Abstractions
 {
     public interface IFlightRepository
     {
-        void Add(Flight flight);
+        Task AddAsync(Flight flight, CancellationToken cancellationToken);
+        Task<Flight?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     }
 }

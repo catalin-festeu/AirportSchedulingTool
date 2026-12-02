@@ -1,37 +1,39 @@
 using AirportSchedulingTool.Application.Abstractions;
 using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Application.Common.Results;
+using AirportSchedulingTool.Application.Common.Validation;
 using AirportSchedulingTool.Application.Errors;
 using AirportSchedulingTool.Application.Exceptions;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Domain.Entities;
-using AirportSchedulingTool.Domain.ValueObjects;
 using FluentValidation;
-using FluentValidation.Results;
 using Microsoft.Extensions.Logging;
 
 namespace AirportSchedulingTool.Application.Services
 {
-    public sealed class AirlineService(
+    public class AirlineService(
         IAirlineRepository repository,
         IUnitOfWork unitOfWork,
         IValidator<CreateAirlineCommand> validator,
         ILogger<AirlineService> logger)
     {
+        public async Task<Result<AirlineResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var airline = await repository.GetByIdAsync(id, cancellationToken);
+            return airline is null
+                ? Result<AirlineResponse>.Failure(AirlineErrors.NotFound)
+                : Result<AirlineResponse>.Success(ToResponse(airline));
+        }
+
         public async Task<Result<AirlineResponse>> CreateAsync(
             CreateAirlineCommand command, CancellationToken cancellationToken)
         {
             await validator.ValidateAndThrowAsync(command, cancellationToken);
 
-            if (!IataAirlineCode.TryCreate(command.Code, out var code))
-            {
-                throw new ValidationException([
-                    new ValidationFailure(nameof(command.Code), "Enter a valid IATA airline code.")
-                ]);
-            }
+            var code = IataCodeParser.ParseAirlineCode(command.Code, nameof(command.Code));
 
             var airline = new Airline(code, command.Name);
-            repository.Add(airline);
+            await repository.AddAsync(airline, cancellationToken);
 
             try
             {

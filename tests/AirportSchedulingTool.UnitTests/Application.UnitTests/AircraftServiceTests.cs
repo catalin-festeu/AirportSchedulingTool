@@ -1,3 +1,4 @@
+using AirportSchedulingTool.Application.Responses.ReadModels;
 using AirportSchedulingTool.Application.Abstractions;
 using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Application.Errors;
@@ -51,8 +52,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             Assert.Equal(new AircraftResponse(
                 response.Id, "Boeing 737-800", "738", "YR-ABC", 189, airline.Id, "RO", "TAROM"), response);
             _airlineRepository.Verify(value => value.GetByIdAsync(airline.Id, cancellation.Token), Times.Once);
-            _repository.Verify(value => value.Add(It.Is<Aircraft>(aircraft =>
-                aircraft.Id == response.Id && aircraft.AirlineCodeId == airline.Id)), Times.Once);
+            _repository.Verify(value => value.AddAsync(It.Is<Aircraft>(aircraft =>
+                aircraft.Id == response.Id && aircraft.AirlineCodeId == airline.Id), cancellation.Token), Times.Once);
             _unitOfWork.Verify(value => value.SaveChangesAsync(cancellation.Token), Times.Once);
         }
 
@@ -72,7 +73,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
 
             // Assert
             Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
-            _repository.Verify(value => value.Add(It.IsAny<Aircraft>()), Times.Never);
+            _repository.Verify(value => value.AddAsync(It.IsAny<Aircraft>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -91,7 +92,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             // Assert
             Assert.True(result.IsFailure);
             Assert.Equal(AirlineErrors.NotFound, result.Error);
-            _repository.Verify(value => value.Add(It.IsAny<Aircraft>()), Times.Never);
+            _repository.Verify(value => value.AddAsync(It.IsAny<Aircraft>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -124,7 +125,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             Assert.True(IataAircraftCode.TryCreate("738", out var code));
             Assert.True(TailNumber.TryCreate("YR-ABC", out var tailNumber));
             var aircraft = new Aircraft("Boeing 737-800", code, airline.Id, tailNumber, 189);
-            _repository.Setup(value => value.ListAsync(189, cancellation.Token)).ReturnsAsync([(aircraft, airline)]);
+            _repository.Setup(value => value.ListAsync(189, cancellation.Token)).ReturnsAsync([new AircraftListRow(aircraft, airline)]);
 
             // Act
             var responses = await _service.ListAsync(new ListAircraftQuery(189), cancellation.Token);
