@@ -7,6 +7,6 @@ namespace AirportSchedulingTool.Application.Queries
         int Page = 1,
         int PageSize = 20)
     {
-        internal long Offset => ((long)Page - 1) * PageSize;
+        public int Offset => (Page - 1) * PageSize;
     }
 }

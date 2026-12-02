@@ -10,6 +10,8 @@ namespace AirportSchedulingTool.Infrastructure.Configurations
         {
             builder.HasKey(schedule => schedule.Id);
 
+            builder.Property<uint>("Version").IsRowVersion();
+
             builder.HasIndex(schedule => new { schedule.FlightId, schedule.DepartureUtc });
 
             builder.Property(schedule => schedule.ScheduleStatus)

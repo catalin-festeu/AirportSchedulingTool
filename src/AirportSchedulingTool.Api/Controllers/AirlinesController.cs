@@ -22,7 +22,11 @@ namespace AirportSchedulingTool.Api.Controllers
 
             if (result.IsFailure)
             {
-                return ApiErrors.ErrorTranslation(result.Error);
+                var error = result.Error;
+                return Problem(
+                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
+                    detail: error.Message,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
             }
 
             return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
@@ -36,7 +40,11 @@ namespace AirportSchedulingTool.Api.Controllers
             var result = await service.GetByIdAsync(id, cancellationToken);
             if (result.IsFailure)
             {
-                return ApiErrors.ErrorTranslation(result.Error);
+                var error = result.Error;
+                return Problem(
+                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
+                    detail: error.Message,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
             }
 
             return Ok(result.Value);

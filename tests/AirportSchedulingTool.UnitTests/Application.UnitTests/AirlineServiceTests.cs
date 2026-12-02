@@ -63,7 +63,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var exception = await Assert.ThrowsAsync<ValidationException>(() => service.CreateAsync(command, default));
 
             // Assert
-            Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
+            var error = Assert.Single(exception.Errors);
+            Assert.Equal(invalidProperty, error.PropertyName);
             repository.Verify(value => value.AddAsync(It.IsAny<Airline>(), It.IsAny<CancellationToken>()), Times.Never);
             unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -97,7 +98,13 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var responses = await service.ListAsync(cancellation.Token);
 
             // Assert
-            Assert.Equal(new AirlineResponse(airline.Id, "RO", "TAROM"), Assert.Single(responses));
+            var response = Assert.Single(responses);
+            var expected = new AirlineResponse(
+                Id: airline.Id,
+                Code: "RO",
+                Name: "TAROM");
+
+            Assert.Equal(expected, response);
             repository.Verify(value => value.ListAsync(cancellation.Token), Times.Once);
         }
 

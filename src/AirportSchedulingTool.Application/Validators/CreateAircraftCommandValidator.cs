@@ -3,7 +3,7 @@ using FluentValidation;
 
 namespace AirportSchedulingTool.Application.Validators
 {
-    public sealed class CreateAircraftCommandValidator : AbstractValidator<CreateAircraftCommand>
+    public class CreateAircraftCommandValidator : AbstractValidator<CreateAircraftCommand>
     {
         public CreateAircraftCommandValidator()
         {

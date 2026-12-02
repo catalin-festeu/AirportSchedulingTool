@@ -45,8 +45,18 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
 
             // Assert
             Assert.True(result.IsSuccess);
+           
             var response = result.Value;
-            Assert.Equal(new FlightResponse(response.Id, airline.Id, "RO021", "OTP", "LHR"), response);
+            
+            var expected = new FlightResponse(
+                Id: response.Id,
+                AirlineId: airline.Id,
+                FlightNumber: "RO021",
+                OriginAirportCode: "OTP",
+                DestinationAirportCode: "LHR");
+
+            Assert.Equal(expected, response);
+            
             _airlineRepository.Verify(value => value.GetByIdAsync(airline.Id, cancellation.Token), Times.Once);
             _repository.Verify(value => value.AddAsync(It.Is<Flight>(flight =>
                 flight.Id == response.Id && flight.AirlineId == airline.Id && flight.FlightNumber.Value == response.FlightNumber), cancellation.Token),
@@ -72,7 +82,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var exception = await Assert.ThrowsAsync<ValidationException>(() => _service.CreateAsync(command, default));
 
             // Assert
-            Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
+            var error = Assert.Single(exception.Errors);
+            Assert.Equal(invalidProperty, error.PropertyName);
             _repository.Verify(value => value.AddAsync(It.IsAny<Flight>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }

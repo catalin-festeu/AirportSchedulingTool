@@ -13,14 +13,25 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
             await dbContext.FlightSchedules.AddAsync(schedule, cancellationToken);
         }
 
-        public async Task<ScheduleSearchRow?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public void Remove(FlightSchedule schedule)
+        {
+            dbContext.FlightSchedules.Remove(schedule);
+        }
+
+        public async Task<FlightSchedule?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken)
+        {
+            return await dbContext.FlightSchedules.AsTracking()
+                .FirstOrDefaultAsync(schedule => schedule.Id == id, cancellationToken);
+        }
+
+        public async Task<ScheduleDetailRow?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             var query = from schedule in dbContext.FlightSchedules
                         join flight in dbContext.Flights on schedule.FlightId equals flight.Id
                         join airline in dbContext.Airlines on flight.AirlineId equals airline.Id
                         join aircraft in dbContext.Aircraft on schedule.AircraftId equals aircraft.Id
                         where schedule.Id == id
-                        select new ScheduleSearchRow(
+                        select new ScheduleDetailRow(
                             Id: schedule.Id,
                             FlightId: flight.Id,
                             FlightNumber: flight.FlightNumber,
@@ -41,39 +52,34 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
         public async Task<List<ScheduleSearchRow>> SearchAsync(
             IataAirportCode origin,
             IataAirportCode destination,
-            DateTimeOffset fromInclusive,
-            DateTimeOffset? toExclusive,
+            DateOnly departureDate,
             int offset,
             int pageSize,
             CancellationToken cancellationToken)
         {
+            var startUtc = new DateTimeOffset(departureDate, TimeOnly.MinValue, TimeSpan.Zero);
             var schedules = dbContext.FlightSchedules
-                .Where(schedule => schedule.DepartureUtc >= fromInclusive);
+                                     .Where(schedule => schedule.DepartureUtc >= startUtc);
 
-            if (toExclusive is DateTimeOffset end)
+            if (departureDate < DateOnly.MaxValue)
             {
-                schedules = schedules.Where(schedule => schedule.DepartureUtc < end);
+                var nextDayUtc = startUtc.AddDays(1);
+                schedules = schedules.Where(schedule => schedule.DepartureUtc < nextDayUtc);
             }
 
             var query = from schedule in schedules
                         join flight in dbContext.Flights on schedule.FlightId equals flight.Id
                         join airline in dbContext.Airlines on flight.AirlineId equals airline.Id
-                        join aircraft in dbContext.Aircraft on schedule.AircraftId equals aircraft.Id
                         where flight.OriginAirportCode == origin && flight.DestinationAirportCode == destination
                         orderby schedule.DepartureUtc, schedule.Id
                         select new ScheduleSearchRow(
                             Id: schedule.Id,
-                            FlightId: flight.Id,
                             FlightNumber: flight.FlightNumber,
                             OriginAirportCode: flight.OriginAirportCode,
                             DestinationAirportCode: flight.DestinationAirportCode,
                             DepartureUtc: schedule.DepartureUtc,
                             ArrivalUtc: schedule.ArrivalUtc,
-                            AirlineId: airline.Id,
-                            AirlineCode: airline.Code,
                             AirlineName: airline.Name,
-                            AircraftId: aircraft.Id,
-                            AircraftModel: aircraft.Model,
                             RemainingSeats: schedule.RemainingSeats);
 
             return await query.Skip(offset).Take(pageSize).ToListAsync(cancellationToken);

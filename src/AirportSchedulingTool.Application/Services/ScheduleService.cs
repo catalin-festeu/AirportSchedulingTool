@@ -4,6 +4,7 @@ using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Application.Common.Results;
 using AirportSchedulingTool.Application.Common.Validation;
 using AirportSchedulingTool.Application.Errors;
+using AirportSchedulingTool.Application.Exceptions;
 using AirportSchedulingTool.Application.Queries;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Domain.Entities;
@@ -18,6 +19,7 @@ namespace AirportSchedulingTool.Application.Services
         IAircraftRepository aircraftRepository,
         IUnitOfWork unitOfWork,
         IValidator<CreateScheduleCommand> createValidator,
+        IValidator<UpdateScheduleCommand> updateValidator,
         IValidator<SearchSchedulesQuery> searchValidator,
         ILogger<ScheduleService> logger)
     {
@@ -48,15 +50,96 @@ namespace AirportSchedulingTool.Application.Services
             return Result<Guid>.Success(schedule.Id);
         }
 
+        public async Task<Result> UpdateAsync(UpdateScheduleCommand command, CancellationToken cancellationToken)
+        {
+            await updateValidator.ValidateAndThrowAsync(command, cancellationToken);
+
+            var schedule = await repository.GetTrackedByIdAsync(command.Id, cancellationToken);
+            if (schedule is null)
+            {
+                return Result.Failure(ScheduleErrors.NotFound);
+            }
+
+            var aircraftChanged = schedule.AircraftId != command.AircraftId;
+            var timesChanged = schedule.DepartureUtc != command.Departure || schedule.ArrivalUtc != command.Arrival;
+
+            if (!aircraftChanged && !timesChanged)
+            {
+                return Result.Success();
+            }
+
+            if (aircraftChanged)
+            {
+                var aircraft = await aircraftRepository.GetByIdAsync(command.AircraftId, cancellationToken);
+                if (aircraft is null)
+                {
+                    return Result.Failure(AircraftErrors.NotFound);
+                }
+
+                if (!schedule.CanChangeAircraft(aircraft))
+                {
+                    return Result.Failure(ScheduleErrors.InsufficientAircraftCapacity);
+                }
+
+                schedule.ChangeAircraft(aircraft);
+            }
+
+            if (timesChanged)
+            {
+                schedule.Reschedule(command.Departure, command.Arrival);
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (ScheduleConcurrencyException)
+            {
+                return Result.Failure(ScheduleErrors.ConcurrentModification);
+            }
+
+            logger.LogInformation("Updated schedule {ScheduleId} with aircraft {AircraftId}",
+                schedule.Id, schedule.AircraftId);
+
+            return Result.Success();
+        }
+
+        public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var schedule = await repository.GetTrackedByIdAsync(id, cancellationToken);
+            if (schedule is null)
+            {
+                return Result.Failure(ScheduleErrors.NotFound);
+            }
+
+            repository.Remove(schedule);
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (ScheduleHasBookingsException)
+            {
+                return Result.Failure(ScheduleErrors.HasBookings);
+            }
+            catch (ScheduleConcurrencyException)
+            {
+                return Result.Failure(ScheduleErrors.ConcurrentModification);
+            }
+
+            logger.LogInformation("Deleted schedule {ScheduleId}", id);
+            return Result.Success();
+        }
+
         public async Task<Result<ScheduleResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             var row = await repository.GetByIdAsync(id, cancellationToken);
             return row is null
                 ? Result<ScheduleResponse>.Failure(ScheduleErrors.NotFound)
-                : Result<ScheduleResponse>.Success(ToResponse(row));
+                : Result<ScheduleResponse>.Success(ToDetailResponse(row));
         }
 
-        public async Task<List<ScheduleResponse>> SearchAsync(
+        public async Task<List<ScheduleSearchResponse>> SearchAsync(
             SearchSchedulesQuery query, CancellationToken cancellationToken)
         {
             await searchValidator.ValidateAndThrowAsync(query, cancellationToken);
@@ -65,27 +148,27 @@ namespace AirportSchedulingTool.Application.Services
 
             var destination = IataCodeParser.ParseAirportCode(query.DestinationAirportCode, nameof(query.DestinationAirportCode));
 
-            var date = query.DepartureDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            var fromInclusive = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-
-            DateTimeOffset? toExclusive = date == DateOnly.MaxValue ? null : fromInclusive.AddDays(1);
+            var departureDate = query.DepartureDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
             var schedules = await repository.SearchAsync(
-                origin,
-                destination,
-               fromInclusive,
-                toExclusive, (int)query.Offset,
-                 query.PageSize, cancellationToken);
+                origin, destination, departureDate, query.Offset, query.PageSize, cancellationToken);
 
-            return schedules.Select(ToResponse).ToList();
+            return schedules.Select(ToSearchResponse).ToList();
         }
 
-        private static ScheduleResponse ToResponse(ScheduleSearchRow row)
+        private static ScheduleResponse ToDetailResponse(ScheduleDetailRow row)
         {
             return new ScheduleResponse(
                 row.Id, row.FlightId, row.FlightNumber.Value, row.OriginAirportCode.Value,
                 row.DestinationAirportCode.Value, row.DepartureUtc, row.ArrivalUtc,
                 row.AirlineId, row.AirlineCode.Value, row.AirlineName, row.AircraftId, row.AircraftModel, row.RemainingSeats);
+        }
+
+        private static ScheduleSearchResponse ToSearchResponse(ScheduleSearchRow row)
+        {
+            return new ScheduleSearchResponse(
+                row.Id, row.FlightNumber.Value, row.OriginAirportCode.Value, row.DestinationAirportCode.Value,
+                row.DepartureUtc, row.ArrivalUtc, row.AirlineName, row.RemainingSeats);
         }
     }
 }

@@ -15,10 +15,14 @@ namespace AirportSchedulingTool.Application
             services.AddScoped<AircraftService>();
             services.AddScoped<FlightService>();
             services.AddScoped<ScheduleService>();
+            services.AddScoped<BookingService>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddScoped<IValidator<CreateBookingCommand>, CreateBookingCommandValidator>();
             services.AddScoped<IValidator<CreateAirlineCommand>, CreateAirlineCommandValidator>();
             services.AddScoped<IValidator<CreateAircraftCommand>, CreateAircraftCommandValidator>();
             services.AddScoped<IValidator<CreateFlightCommand>, CreateFlightCommandValidator>();
             services.AddScoped<IValidator<CreateScheduleCommand>, CreateScheduleCommandValidator>();
+            services.AddScoped<IValidator<UpdateScheduleCommand>, UpdateScheduleCommandValidator>();
             services.AddScoped<IValidator<ListAircraftQuery>, ListAircraftQueryValidator>();
             services.AddScoped<IValidator<SearchSchedulesQuery>, SearchSchedulesQueryValidator>();
 

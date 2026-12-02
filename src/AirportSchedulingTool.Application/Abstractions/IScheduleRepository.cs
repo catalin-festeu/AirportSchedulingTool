@@ -8,13 +8,16 @@ namespace AirportSchedulingTool.Application.Abstractions
     {
         Task AddAsync(FlightSchedule schedule, CancellationToken cancellationToken);
 
-        Task<ScheduleSearchRow?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+        void Remove(FlightSchedule schedule);
+
+        Task<FlightSchedule?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken);
+
+        Task<ScheduleDetailRow?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
         Task<List<ScheduleSearchRow>> SearchAsync(
             IataAirportCode origin,
             IataAirportCode destination,
-            DateTimeOffset fromInclusive,
-            DateTimeOffset? toExclusive,
+            DateOnly departureDate,
             int offset,
             int pageSize,
             CancellationToken cancellationToken);

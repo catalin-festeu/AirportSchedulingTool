@@ -49,8 +49,17 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             // Assert
             Assert.True(result.IsSuccess);
             var response = result.Value;
-            Assert.Equal(new AircraftResponse(
-                response.Id, "Boeing 737-800", "738", "YR-ABC", 189, airline.Id, "RO", "TAROM"), response);
+            var expected = new AircraftResponse(
+                Id: response.Id,
+                Model: "Boeing 737-800",
+                AircraftCode: "738",
+                TailNumber: "YR-ABC",
+                SeatCapacity: 189,
+                AirlineId: airline.Id,
+                AirlineCode: "RO",
+                AirlineName: "TAROM");
+
+            Assert.Equal(expected, response);
             _airlineRepository.Verify(value => value.GetByIdAsync(airline.Id, cancellation.Token), Times.Once);
             _repository.Verify(value => value.AddAsync(It.Is<Aircraft>(aircraft =>
                 aircraft.Id == response.Id && aircraft.AirlineCodeId == airline.Id), cancellation.Token), Times.Once);
@@ -72,7 +81,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var exception = await Assert.ThrowsAsync<ValidationException>(() => _service.CreateAsync(command, default));
 
             // Assert
-            Assert.Equal(invalidProperty, Assert.Single(exception.Errors).PropertyName);
+            var error = Assert.Single(exception.Errors);
+            Assert.Equal(invalidProperty, error.PropertyName);
             _repository.Verify(value => value.AddAsync(It.IsAny<Aircraft>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(value => value.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -131,9 +141,18 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             var responses = await _service.ListAsync(new ListAircraftQuery(189), cancellation.Token);
 
             // Assert
-            Assert.Equal(new AircraftResponse(
-                aircraft.Id, "Boeing 737-800", "738", "YR-ABC", 189, airline.Id, "RO", "TAROM"),
-                Assert.Single(responses));
+            var response = Assert.Single(responses);
+            var expected = new AircraftResponse(
+                Id: aircraft.Id,
+                Model: "Boeing 737-800",
+                AircraftCode: "738",
+                TailNumber: "YR-ABC",
+                SeatCapacity: 189,
+                AirlineId: airline.Id,
+                AirlineCode: "RO",
+                AirlineName: "TAROM");
+
+            Assert.Equal(expected, response);
             _repository.Verify(value => value.ListAsync(189, cancellation.Token), Times.Once);
         }
 
@@ -164,7 +183,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
                 () => _service.ListAsync(query, default));
 
             // Assert
-            Assert.Equal(nameof(ListAircraftQuery.MinimumSeatCapacity), Assert.Single(exception.Errors).PropertyName);
+            var error = Assert.Single(exception.Errors);
+            Assert.Equal(nameof(ListAircraftQuery.MinimumSeatCapacity), error.PropertyName);
             _repository.Verify(value => value.ListAsync(It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 

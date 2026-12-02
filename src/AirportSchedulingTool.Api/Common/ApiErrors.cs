@@ -1,25 +1,17 @@
 using AirportSchedulingTool.Application.Common.Results;
-using Microsoft.AspNetCore.Mvc;
 
 namespace AirportSchedulingTool.Api.Common
 {
     public static class ApiErrors
     {
-        public static ActionResult ErrorTranslation(Error error)
+        public static int StatusCodeFor(ErrorKind kind)
         {
-            var status = error.Kind switch
+            return kind switch
             {
                 ErrorKind.NotFound => StatusCodes.Status404NotFound,
                 ErrorKind.Conflict => StatusCodes.Status409Conflict,
-                _ => throw new InvalidOperationException($"Unhandled application error kind {error.Kind}.")
+                _ => throw new InvalidOperationException($"Unhandled application error kind {kind}.")
             };
-
-            var problem = TypedResults.Problem(
-                statusCode: status,
-                detail: error.Message,
-                extensions: new Dictionary<string, object?> { ["code"] = error.Code }).ProblemDetails;
-
-            return new ObjectResult(problem) { StatusCode = status };
         }
     }
 }

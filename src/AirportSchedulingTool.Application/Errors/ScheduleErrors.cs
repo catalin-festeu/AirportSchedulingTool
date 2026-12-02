@@ -6,5 +6,16 @@ namespace AirportSchedulingTool.Application.Errors
     {
         public static readonly Error NotFound = new(
             "Schedule.NotFound", ErrorKind.NotFound, "The specified schedule was not found.");
+
+        public static readonly Error InsufficientAircraftCapacity = new(
+            "Schedule.InsufficientAircraftCapacity", ErrorKind.Conflict,
+            "The replacement aircraft cannot accommodate the occupied seats.");
+
+        public static readonly Error HasBookings = new(
+            "Schedule.HasBookings", ErrorKind.Conflict, "A schedule referenced by bookings cannot be deleted.");
+
+        public static readonly Error ConcurrentModification = new(
+            "Schedule.ConcurrentModification", ErrorKind.Conflict,
+            "The schedule changed during the request. Fetch the latest schedule and try again.");
     }
 }
