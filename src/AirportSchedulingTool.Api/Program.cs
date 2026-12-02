@@ -1,4 +1,5 @@
 using AirportSchedulingTool.Api;
+using AirportSchedulingTool.Application;
 using AirportSchedulingTool.Infrastructure;
 using Serilog;
 
@@ -14,12 +15,13 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
