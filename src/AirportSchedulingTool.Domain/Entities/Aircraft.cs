@@ -32,6 +32,7 @@ namespace AirportSchedulingTool.Domain.Entities
             Id = Guid.CreateVersion7();
             Model = model;
             AircraftCode = aircraftCode;
+            TailNumber = tailNumber;
             AirlineCodeId = airlineCodeId;
             SeatCapacity = seatCapacity;
         } 

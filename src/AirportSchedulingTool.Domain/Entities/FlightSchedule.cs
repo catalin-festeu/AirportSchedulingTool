@@ -3,7 +3,7 @@ using AirportSchedulingTool.Domain.ValueObjects;
 
 namespace AirportSchedulingTool.Domain.Entities
 {
-    public class Schedule
+    public class FlightSchedule
     {
         public Guid Id { get; private set; }
         public Guid FlightId { get; private set; }
@@ -14,7 +14,7 @@ namespace AirportSchedulingTool.Domain.Entities
         public int RemainingSeats { get; private set; }
         public ScheduleStatus Status { get; private set; }  
 
-        public Schedule(
+        public FlightSchedule(
             Guid flightId,
             Aircraft aircraft,
             DateTimeOffset departureUtc,
@@ -50,7 +50,8 @@ namespace AirportSchedulingTool.Domain.Entities
 
         public void Cancel()
         {
-            Status = ScheduleStatus.Canceled;
+            if(Status != ScheduleStatus.Canceled)
+                Status = ScheduleStatus.Canceled;
         }
 
         public void Reschedule(DateTimeOffset departureUtc, DateTimeOffset arrivalUtc)
@@ -80,6 +81,7 @@ namespace AirportSchedulingTool.Domain.Entities
 
             TotalSeats = aircraft.SeatCapacity;
             RemainingSeats = TotalSeats - occupiedSeats;
+            AircraftId = aircraft.Id;
         }
     }
 }
