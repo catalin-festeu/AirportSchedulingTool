@@ -7,9 +7,13 @@ namespace AirportSchedulingTool.Domain.Entities
     {
         public Guid Id { get; private set; }
         public Guid AirlineId { get; private set; }
-        public FlightNumber FlightNumber { get; private set; }
+        public FlightNumber FlightNumber { get; private set; } = default!;
         public IataAirportCode OriginAirportCode { get; private set; } = default!;
         public IataAirportCode DestinationAirportCode { get; private set; } = default!;
+
+        private Flight()
+        {
+        }
 
         public Flight(
             Guid airlineId,

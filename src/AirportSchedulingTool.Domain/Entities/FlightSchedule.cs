@@ -12,7 +12,11 @@ namespace AirportSchedulingTool.Domain.Entities
         public DateTimeOffset ArrivalUtc { get; private set; }
         public int TotalSeats { get; private set; }
         public int RemainingSeats { get; private set; }
-        public ScheduleStatus Status { get; private set; }  
+        public ScheduleStatus ScheduleStatus { get; private set; }
+
+        private FlightSchedule()
+        {
+        }
 
         public FlightSchedule(
             Guid flightId,
@@ -45,13 +49,13 @@ namespace AirportSchedulingTool.Domain.Entities
             ArrivalUtc = arrivalUtc.ToUniversalTime();
             RemainingSeats = aircraft.SeatCapacity;
             TotalSeats = aircraft.SeatCapacity;
-            Status = ScheduleStatus.OnTime;
+            ScheduleStatus = ScheduleStatus.OnTime;
         }
 
         public void Cancel()
         {
-            if(Status != ScheduleStatus.Canceled)
-                Status = ScheduleStatus.Canceled;
+            if(ScheduleStatus != ScheduleStatus.Canceled)
+                ScheduleStatus = ScheduleStatus.Canceled;
         }
 
         public void Reschedule(DateTimeOffset departureUtc, DateTimeOffset arrivalUtc)
@@ -68,7 +72,7 @@ namespace AirportSchedulingTool.Domain.Entities
             DepartureUtc = departureUtc.ToUniversalTime();
             ArrivalUtc = arrivalUtc.ToUniversalTime();
             
-            Status = ScheduleStatus.Delayed;
+            ScheduleStatus = ScheduleStatus.Delayed;
         }
 
         public void ChangeAircraft(Aircraft aircraft)

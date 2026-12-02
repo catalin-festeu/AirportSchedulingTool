@@ -86,7 +86,7 @@ public class FlightScheduleTests
         // Assert
         Assert.Equal(departure, schedule.DepartureUtc);
         Assert.Equal(arrival, schedule.ArrivalUtc);
-        Assert.Equal(ScheduleStatus.Delayed, schedule.Status);
+        Assert.Equal(ScheduleStatus.Delayed, schedule.ScheduleStatus);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class FlightScheduleTests
         schedule.Cancel();
 
         // Assert
-        Assert.Equal(ScheduleStatus.Canceled, schedule.Status);
+        Assert.Equal(ScheduleStatus.Canceled, schedule.ScheduleStatus);
     }
 
     private static FlightSchedule CreateSchedule(Aircraft aircraft)
