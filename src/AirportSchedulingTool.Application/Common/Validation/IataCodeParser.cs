@@ -35,5 +35,15 @@ namespace AirportSchedulingTool.Application.Common.Validation
 
             throw new ValidationException([new ValidationFailure(propertyName, "Enter a valid IATA aircraft code.")]);
         }
+
+        public static FlightNumber ParseFlightNumber(IataAirlineCode airlineCode, string? digits, string propertyName)
+        {
+            if (FlightNumber.TryCreate(airlineCode, digits, out var flightNumber))
+            {
+                return flightNumber;
+            }
+
+            throw new ValidationException([new ValidationFailure(propertyName, "Enter the three digits of the flight number.")]);
+        }
     }
 }

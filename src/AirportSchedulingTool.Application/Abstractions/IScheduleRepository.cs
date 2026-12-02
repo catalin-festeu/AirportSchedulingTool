@@ -14,6 +14,13 @@ namespace AirportSchedulingTool.Application.Abstractions
 
         Task<ScheduleDetailRow?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+        Task<bool> HasAircraftConflictAsync(
+            Guid aircraftId,
+            DateTimeOffset departure,
+            DateTimeOffset arrival,
+            Guid? excludedScheduleId,
+            CancellationToken cancellationToken);
+
         Task<List<ScheduleSearchRow>> SearchAsync(
             IataAirportCode origin,
             IataAirportCode destination,

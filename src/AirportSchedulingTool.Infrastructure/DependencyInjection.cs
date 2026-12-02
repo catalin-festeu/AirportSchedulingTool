@@ -24,6 +24,7 @@ namespace AirportSchedulingTool.Infrastructure
             services.AddScoped<IScheduleRepository, ScheduleRepository>();
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<ITransactionManager, TransactionManager>();
 
             return services;
         }

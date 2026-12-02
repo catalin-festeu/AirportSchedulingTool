@@ -5,9 +5,7 @@ using AirportSchedulingTool.Application.Common.Validation;
 using AirportSchedulingTool.Application.Errors;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Domain.Entities;
-using AirportSchedulingTool.Domain.ValueObjects;
 using FluentValidation;
-using FluentValidation.Results;
 using Microsoft.Extensions.Logging;
 
 namespace AirportSchedulingTool.Application.Services
@@ -42,11 +40,8 @@ namespace AirportSchedulingTool.Application.Services
                 return Result<FlightResponse>.Failure(AirlineErrors.NotFound);
             }
 
-            if (!FlightNumber.TryCreate(airline.Code, command.FlightNumberDigits, out var flightNumber))
-            {
-                throw new ValidationException([new ValidationFailure(
-                    nameof(command.FlightNumberDigits), "Enter the three digits of the flight number.")]);
-            }
+            var flightNumber = IataCodeParser.ParseFlightNumber(
+                airline.Code, command.FlightNumberDigits, nameof(command.FlightNumberDigits));
 
             var flight = new Flight(airline.Id, flightNumber, origin, destination);
             await repository.AddAsync(flight, cancellationToken);

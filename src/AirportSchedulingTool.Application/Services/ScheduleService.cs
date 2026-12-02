@@ -8,6 +8,7 @@ using AirportSchedulingTool.Application.Exceptions;
 using AirportSchedulingTool.Application.Queries;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Domain.Entities;
+using AirportSchedulingTool.Domain.ValueObjects;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ namespace AirportSchedulingTool.Application.Services
         IFlightRepository flightRepository,
         IAircraftRepository aircraftRepository,
         IUnitOfWork unitOfWork,
+        ITransactionManager transactionManager,
         IValidator<CreateScheduleCommand> createValidator,
         IValidator<UpdateScheduleCommand> updateValidator,
         IValidator<SearchSchedulesQuery> searchValidator,
@@ -27,81 +29,116 @@ namespace AirportSchedulingTool.Application.Services
         {
             await createValidator.ValidateAndThrowAsync(command, cancellationToken);
 
-            var flight = await flightRepository.GetByIdAsync(command.FlightId, cancellationToken);
-            if (flight is null)
+            try
             {
-                return Result<Guid>.Failure(FlightErrors.NotFound);
-            }
+                await using var transaction = await transactionManager.BeginSerializableAsync(cancellationToken);
 
-            var aircraft = await aircraftRepository.GetByIdAsync(command.AircraftId, cancellationToken);
-            if (aircraft is null)
+                var flight = await flightRepository.GetByIdAsync(command.FlightId, cancellationToken);
+                if (flight is null)
+                {
+                    return Result<Guid>.Failure(FlightErrors.NotFound);
+                }
+
+                var aircraft = await aircraftRepository.GetByIdAsync(command.AircraftId, cancellationToken);
+                if (aircraft is null)
+                {
+                    return Result<Guid>.Failure(AircraftErrors.NotFound);
+                }
+
+                if (await repository.HasAircraftConflictAsync(
+                        aircraft.Id, command.Departure, command.Arrival, null, cancellationToken))
+                {
+                    return Result<Guid>.Failure(ScheduleErrors.AircraftScheduleConflict);
+                }
+
+                var schedule = new FlightSchedule(flight.Id, aircraft, command.Departure, command.Arrival);
+
+                await repository.AddAsync(schedule, cancellationToken);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+
+                logger.LogInformation("Created schedule {ScheduleId} for flight {FlightId} with aircraft {AircraftId}",
+                    schedule.Id, flight.Id, aircraft.Id);
+
+                return Result<Guid>.Success(schedule.Id);
+            }
+            catch (Exception exception) when (exception is ScheduleConcurrencyException ||
+                                               transactionManager.IsSerializationFailure(exception))
             {
-                return Result<Guid>.Failure(AircraftErrors.NotFound);
+                return Result<Guid>.Failure(ScheduleErrors.ConcurrentModification);
             }
-
-            var schedule = new FlightSchedule(flight.Id, aircraft, command.Departure, command.Arrival);
-
-            await repository.AddAsync(schedule, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
-            logger.LogInformation("Created schedule {ScheduleId} for flight {FlightId} with aircraft {AircraftId}",
-                schedule.Id, flight.Id, aircraft.Id);
-
-            return Result<Guid>.Success(schedule.Id);
         }
 
         public async Task<Result> UpdateAsync(UpdateScheduleCommand command, CancellationToken cancellationToken)
         {
             await updateValidator.ValidateAndThrowAsync(command, cancellationToken);
 
-            var schedule = await repository.GetTrackedByIdAsync(command.Id, cancellationToken);
-            if (schedule is null)
-            {
-                return Result.Failure(ScheduleErrors.NotFound);
-            }
-
-            var aircraftChanged = schedule.AircraftId != command.AircraftId;
-            var timesChanged = schedule.DepartureUtc != command.Departure || schedule.ArrivalUtc != command.Arrival;
-
-            if (!aircraftChanged && !timesChanged)
-            {
-                return Result.Success();
-            }
-
-            if (aircraftChanged)
-            {
-                var aircraft = await aircraftRepository.GetByIdAsync(command.AircraftId, cancellationToken);
-                if (aircraft is null)
-                {
-                    return Result.Failure(AircraftErrors.NotFound);
-                }
-
-                if (!schedule.CanChangeAircraft(aircraft))
-                {
-                    return Result.Failure(ScheduleErrors.InsufficientAircraftCapacity);
-                }
-
-                schedule.ChangeAircraft(aircraft);
-            }
-
-            if (timesChanged)
-            {
-                schedule.Reschedule(command.Departure, command.Arrival);
-            }
-
             try
             {
+                await using var transaction = await transactionManager.BeginSerializableAsync(cancellationToken);
+
+                var schedule = await repository.GetTrackedByIdAsync(command.Id, cancellationToken);
+                if (schedule is null)
+                {
+                    return Result.Failure(ScheduleErrors.NotFound);
+                }
+
+                var aircraftChanged = schedule.AircraftId != command.AircraftId;
+                var timesChanged = schedule.DepartureUtc != command.Departure || schedule.ArrivalUtc != command.Arrival;
+
+                if (!aircraftChanged && !timesChanged)
+                {
+                    return Result.Success();
+                }
+
+                async Task<bool> HasAircraftConflictAsync() =>
+                    schedule.ScheduleStatus != ScheduleStatus.Canceled &&
+                    await repository.HasAircraftConflictAsync(
+                        command.AircraftId, command.Departure, command.Arrival, schedule.Id, cancellationToken);
+
+                if (aircraftChanged)
+                {
+                    var replacementAircraft = await aircraftRepository.GetByIdAsync(command.AircraftId, cancellationToken);
+                    if (replacementAircraft is null)
+                    {
+                        return Result.Failure(AircraftErrors.NotFound);
+                    }
+
+                    if (!schedule.CanChangeAircraft(replacementAircraft))
+                    {
+                        return Result.Failure(ScheduleErrors.InsufficientAircraftCapacity);
+                    }
+
+                    if (await HasAircraftConflictAsync())
+                    {
+                        return Result.Failure(ScheduleErrors.AircraftScheduleConflict);
+                    }
+
+                    schedule.ChangeAircraft(replacementAircraft);
+                }
+                else if (await HasAircraftConflictAsync())
+                {
+                    return Result.Failure(ScheduleErrors.AircraftScheduleConflict);
+                }
+
+                if (timesChanged)
+                {
+                    schedule.Reschedule(command.Departure, command.Arrival);
+                }
+
                 await unitOfWork.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+
+                logger.LogInformation("Updated schedule {ScheduleId} with aircraft {AircraftId}",
+                    schedule.Id, schedule.AircraftId);
+
+                return Result.Success();
             }
-            catch (ScheduleConcurrencyException)
+            catch (Exception exception) when (exception is ScheduleConcurrencyException ||
+                                               transactionManager.IsSerializationFailure(exception))
             {
                 return Result.Failure(ScheduleErrors.ConcurrentModification);
             }
-
-            logger.LogInformation("Updated schedule {ScheduleId} with aircraft {AircraftId}",
-                schedule.Id, schedule.AircraftId);
-
-            return Result.Success();
         }
 
         public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
@@ -151,7 +188,7 @@ namespace AirportSchedulingTool.Application.Services
             var departureDate = query.DepartureDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
             var schedules = await repository.SearchAsync(
-                origin, destination, departureDate, query.Offset, query.PageSize, cancellationToken);
+                origin, destination, departureDate, checked((int)query.Offset), query.PageSize, cancellationToken);
 
             return schedules.Select(ToSearchResponse).ToList();
         }

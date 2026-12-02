@@ -21,6 +21,8 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
         private readonly Mock<IFlightRepository> _flights;
         private readonly Mock<IAircraftRepository> _aircraft;
         private readonly Mock<IUnitOfWork> _unitOfWork;
+        private readonly Mock<ITransactionManager> _transactionManager;
+        private readonly Mock<ITransaction> _transaction;
         private readonly Mock<ILogger<ScheduleService>> _logger;
         private readonly ScheduleService _service;
 
@@ -30,8 +32,13 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             _flights = new Mock<IFlightRepository>();
             _aircraft = new Mock<IAircraftRepository>();
             _unitOfWork = new Mock<IUnitOfWork>();
+            _transactionManager = new Mock<ITransactionManager>();
+            _transaction = new Mock<ITransaction>();
+            _transactionManager.Setup(manager => manager.BeginSerializableAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(_transaction.Object);
             _logger = new Mock<ILogger<ScheduleService>>();
             _service = new ScheduleService(_repository.Object, _flights.Object, _aircraft.Object, _unitOfWork.Object,
+                _transactionManager.Object,
                 new CreateScheduleCommandValidator(), new UpdateScheduleCommandValidator(), new SearchSchedulesQueryValidator(), _logger.Object);
         }
 
@@ -64,6 +71,29 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
                 && schedule.RemainingSeats == aircraft.SeatCapacity && schedule.TotalSeats == aircraft.SeatCapacity), cancellation.Token),
                 Times.Once);
             _unitOfWork.Verify(work => work.SaveChangesAsync(cancellation.Token), Times.Once);
+            _transaction.Verify(transaction => transaction.CommitAsync(cancellation.Token), Times.Once);
+            _transaction.Verify(transaction => transaction.DisposeAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateAsync_SerializationFailureDuringCommit_ReturnsConflictAndDisposesTransaction()
+        {
+            var flight = CreateFlight();
+            var aircraft = CreateAircraft(flight.AirlineId);
+            var departure = new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
+            var command = new CreateScheduleCommand(flight.Id, aircraft.Id, departure, departure.AddHours(3));
+            var token = CancellationToken.None;
+            var serializationFailure = new InvalidOperationException();
+            _flights.Setup(repo => repo.GetByIdAsync(flight.Id, token)).ReturnsAsync(flight);
+            _aircraft.Setup(repo => repo.GetByIdAsync(aircraft.Id, token)).ReturnsAsync(aircraft);
+            _transaction.Setup(transaction => transaction.CommitAsync(token)).ThrowsAsync(serializationFailure);
+            _transactionManager.Setup(manager => manager.IsSerializationFailure(serializationFailure)).Returns(true);
+
+            var result = await _service.CreateAsync(command, token);
+
+            Assert.Equal(ScheduleErrors.ConcurrentModification, result.Error);
+            _transactionManager.Verify(manager => manager.BeginSerializableAsync(token), Times.Once);
+            _transaction.Verify(transaction => transaction.DisposeAsync(), Times.Once);
         }
 
         [Fact]
@@ -83,6 +113,7 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             Assert.Equal(FlightErrors.NotFound, result.Error);
             _repository.Verify(repository => repository.AddAsync(It.IsAny<FlightSchedule>(), It.IsAny<CancellationToken>()), Times.Never);
             _unitOfWork.Verify(work => work.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _transaction.Verify(transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
@@ -324,6 +355,39 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             Assert.True(result.IsFailure);
             Assert.Equal(scheduleExists ? AircraftErrors.NotFound : ScheduleErrors.NotFound, result.Error);
             _unitOfWork.Verify(work => work.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task UpdateAsync_ChangingAircraft_OnlyAssignsAnAvailableReplacement(bool hasConflict)
+        {
+            var aircraft = CreateAircraft(Guid.NewGuid());
+            var replacement = CreateAircraft(aircraft.AirlineCodeId);
+            var departure = new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
+            var schedule = new FlightSchedule(Guid.NewGuid(), aircraft, departure, departure.AddHours(3));
+            var command = new UpdateScheduleCommand(schedule.Id, replacement.Id, departure, schedule.ArrivalUtc);
+            var token = CancellationToken.None;
+            _repository.Setup(repo => repo.GetTrackedByIdAsync(schedule.Id, token)).ReturnsAsync(schedule);
+            _aircraft.Setup(repo => repo.GetByIdAsync(replacement.Id, token)).ReturnsAsync(replacement);
+            _repository.Setup(repo => repo.HasAircraftConflictAsync(
+                    replacement.Id, command.Departure, command.Arrival, schedule.Id, token))
+                .ReturnsAsync(hasConflict);
+
+            var result = await _service.UpdateAsync(command, token);
+
+            if (hasConflict)
+            {
+                Assert.Equal(ScheduleErrors.AircraftScheduleConflict, result.Error);
+                Assert.Equal(aircraft.Id, schedule.AircraftId);
+                _unitOfWork.Verify(work => work.SaveChangesAsync(token), Times.Never);
+            }
+            else
+            {
+                Assert.True(result.IsSuccess);
+                Assert.Equal(replacement.Id, schedule.AircraftId);
+                _unitOfWork.Verify(work => work.SaveChangesAsync(token), Times.Once);
+            }
         }
 
         [Fact]

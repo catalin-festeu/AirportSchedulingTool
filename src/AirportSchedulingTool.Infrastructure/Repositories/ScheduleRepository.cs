@@ -49,6 +49,31 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
             return await query.FirstOrDefaultAsync(cancellationToken);
         }
 
+        public Task<bool> HasAircraftConflictAsync(
+            Guid aircraftId,
+            DateTimeOffset departure,
+            DateTimeOffset arrival,
+            Guid? excludedScheduleId,
+            CancellationToken cancellationToken)
+        {
+            const int turnaroundMinutes = 30;
+            var departureUtc = departure.ToUniversalTime();
+            var arrivalUtc = arrival.ToUniversalTime();
+
+            var schedules = dbContext.FlightSchedules.Where(schedule =>
+                schedule.AircraftId == aircraftId && schedule.ScheduleStatus != ScheduleStatus.Canceled);
+
+            if (excludedScheduleId is Guid id)
+            {
+                schedules = schedules.Where(schedule => schedule.Id != id);
+            }
+
+            return schedules.AnyAsync(schedule =>
+                schedule.DepartureUtc.AddMinutes(-turnaroundMinutes) < arrivalUtc &&
+                departureUtc < schedule.ArrivalUtc.AddMinutes(turnaroundMinutes),
+                cancellationToken);
+        }
+
         public async Task<List<ScheduleSearchRow>> SearchAsync(
             IataAirportCode origin,
             IataAirportCode destination,

@@ -17,6 +17,7 @@ namespace AirportSchedulingTool.Api.Controllers
         [HttpPost]
         [ProducesResponseType<Guid>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<ActionResult<Guid>> Create(
             [FromBody] CreateScheduleCommand command,
              CancellationToken cancellationToken)
