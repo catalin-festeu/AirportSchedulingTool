@@ -52,13 +52,19 @@ namespace AirportSchedulingTool.Application.Services
 
             var flight = new Flight(airline.Id, flightNumber, origin, destination);
             repository.Add(flight);
+ 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             logger.LogInformation("Created flight {FlightId} for airline {AirlineId}", flight.Id, airline.Id);
 
-            return Result<FlightResponse>.Success(new FlightResponse(
-                flight.Id, flight.AirlineId, flight.FlightNumber.Value,
-                flight.OriginAirportCode.Value, flight.DestinationAirportCode.Value));
+            return Result<FlightResponse>.Success(
+                new FlightResponse(
+                    flight.Id,
+                    flight.AirlineId,
+                    flight.FlightNumber.Value,
+                    flight.OriginAirportCode.Value,
+                    flight.DestinationAirportCode.Value
+             ));
         }
     }
 }

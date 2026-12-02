@@ -68,7 +68,7 @@ namespace AirportSchedulingTool.Application.Services
             await listValidator.ValidateAndThrowAsync(query, cancellationToken);
 
             var aircraft = await repository.ListAsync(query.MinimumSeatCapacity, cancellationToken);
-            return aircraft.ConvertAll(item => ToResponse(item.Aircraft, item.Airline));
+            return aircraft.Select(item => ToResponse(item.Aircraft, item.Airline)).ToList();
         }
 
         private static AircraftResponse ToResponse(Aircraft aircraft, Airline airline)
