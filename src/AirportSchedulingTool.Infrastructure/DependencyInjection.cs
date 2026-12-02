@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using AirportSchedulingTool.Application.Abstractions;
+using AirportSchedulingTool.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +17,14 @@ namespace AirportSchedulingTool.Infrastructure
             {
                 options.UseNpgsql(connectionString);
             });
+
+            services.AddScoped<IAirlineRepository, AirlineRepository>();
+            services.AddScoped<IAircraftRepository, AircraftRepository>();
+            services.AddScoped<IFlightRepository, FlightRepository>();
+            services.AddScoped<IScheduleRepository, ScheduleRepository>();
+            services.AddScoped<IBookingRepository, BookingRepository>();
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<ITransactionManager, TransactionManager>();
 
             return services;
         }

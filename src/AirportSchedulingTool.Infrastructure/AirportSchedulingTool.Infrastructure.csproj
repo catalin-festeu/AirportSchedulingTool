@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AirportSchedulingTool.Application\AirportSchedulingTool.Application.csproj" />
     <ProjectReference Include="..\AirportSchedulingTool.Domain\AirportSchedulingTool.Domain.csproj" />
   </ItemGroup>
 

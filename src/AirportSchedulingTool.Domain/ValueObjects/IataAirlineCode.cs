@@ -8,11 +8,11 @@ namespace AirportSchedulingTool.Domain.ValueObjects
         public string Value { get; }
         private IataAirlineCode(string value) => Value = value;
         
-        public static bool TryCreate (
-            string input, 
-            [NotNullWhen(true)] out IataAirlineCode code)
+        public static bool TryCreate(
+            string? input,
+            [NotNullWhen(true)] out IataAirlineCode? code)
         {
-            var candidate = input.Trim();
+            var candidate = input?.Trim();
             if (string.IsNullOrWhiteSpace(candidate) || !AirlineCodePattern().IsMatch(candidate))
             {
                 code = null;

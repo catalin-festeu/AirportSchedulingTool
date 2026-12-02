@@ -33,10 +33,6 @@ namespace AirportSchedulingTool.Domain.Entities
                 throw new ArgumentException("A valid aircraft must be assigned for a flight");
             }
             
-            var startingDate = DateTimeOffset.UtcNow.AddDays(7);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(departureUtc, startingDate);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(arrivalUtc, startingDate);
-
             if(departureUtc >= arrivalUtc)
             {
                 throw new DomainException("Arrival must be later than the departure");
@@ -66,23 +62,44 @@ namespace AirportSchedulingTool.Domain.Entities
                 throw new DomainException("Arrival must be later than the departure");
             }
 
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(departureUtc, DepartureUtc);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(arrivalUtc, ArrivalUtc);
-
+            var movedLater = departureUtc > DepartureUtc || arrivalUtc > ArrivalUtc;
             DepartureUtc = departureUtc.ToUniversalTime();
             ArrivalUtc = arrivalUtc.ToUniversalTime();
-            
-            ScheduleStatus = ScheduleStatus.Delayed;
+
+            if (movedLater && ScheduleStatus != ScheduleStatus.Canceled)
+            {
+                ScheduleStatus = ScheduleStatus.Delayed;
+            }
+        }
+
+        public bool CanReserveSeats(int quantity)
+        {
+            return quantity > 0 && quantity <= RemainingSeats;
+        }
+
+        public void ReserveSeats(int quantity)
+        {
+            if (!CanReserveSeats(quantity))
+            {
+                throw new DomainException("The reservation quantity must be positive and fit the remaining seats.");
+            }
+
+            RemainingSeats -= quantity;
+        }
+
+        public bool CanChangeAircraft(Aircraft aircraft)
+        {
+            return aircraft.SeatCapacity >= TotalSeats - RemainingSeats;
         }
 
         public void ChangeAircraft(Aircraft aircraft)
         {
-            var occupiedSeats = TotalSeats - RemainingSeats;
-            if (occupiedSeats > aircraft.SeatCapacity)
+            if (!CanChangeAircraft(aircraft))
             {
-                throw new DomainException("Assigned aircraft must be able to accommodate the already occupied seats for a schedule");
+                throw new DomainException("The replacement aircraft cannot accommodate the occupied seats.");
             }
 
+            var occupiedSeats = TotalSeats - RemainingSeats;
             TotalSeats = aircraft.SeatCapacity;
             RemainingSeats = TotalSeats - occupiedSeats;
             AircraftId = aircraft.Id;
