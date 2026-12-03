@@ -14,7 +14,8 @@ namespace AirportSchedulingTool.Infrastructure
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateConcurrencyException exception) when (exception.Entries.Any(entry => entry.Entity is FlightSchedule))
+            catch (DbUpdateConcurrencyException exception) when 
+                (exception.Entries.Any(entry => entry.Entity is FlightSchedule))
             {
                 throw new ScheduleConcurrencyException(exception);
             }
@@ -38,18 +39,30 @@ namespace AirportSchedulingTool.Infrastructure
             {
                 throw new ScheduleConcurrencyException(exception);
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Bookings_ConfirmationCode" })
+            catch (DbUpdateException exception) when (
+                exception.InnerException is PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation, 
+                    ConstraintName: "IX_Bookings_ConfirmationCode" 
+                })
             {
                 throw new DuplicateBookingConfirmationCodeException(exception);
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Airlines_Code" })
+            catch (DbUpdateException exception) when (
+                exception.InnerException is PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation,
+                    ConstraintName: "IX_Airlines_Code" 
+                })
             {
                 throw new DuplicateAirlineCodeException(exception);
             }
-            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Aircraft_TailNumber" })
+            catch (DbUpdateException exception) when (
+                exception.InnerException is PostgresException
+                { 
+                    SqlState: PostgresErrorCodes.UniqueViolation,
+                    ConstraintName: "IX_Aircraft_TailNumber" 
+                })
             {
                 throw new DuplicateAircraftTailNumberException(exception);
             }

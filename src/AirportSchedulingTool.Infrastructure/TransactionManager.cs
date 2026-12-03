@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace AirportSchedulingTool.Infrastructure
 {
-    public sealed class TransactionManager(AirportDbContext dbContext) : ITransactionManager
+    public class TransactionManager(AirportDbContext dbContext) : ITransactionManager
     {
         public async Task<ITransaction> BeginSerializableAsync(CancellationToken cancellationToken)
         {
@@ -17,9 +17,12 @@ namespace AirportSchedulingTool.Infrastructure
         }
 
         public bool IsSerializationFailure(Exception exception) =>
-            exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure };
+            exception.GetBaseException() is PostgresException 
+            {
+                 SqlState: PostgresErrorCodes.SerializationFailure 
+            };
 
-        private sealed class EfTransaction(IDbContextTransaction transaction) : ITransaction
+        private class EfTransaction(IDbContextTransaction transaction) : ITransaction
         {
             public Task CommitAsync(CancellationToken cancellationToken) =>
                 transaction.CommitAsync(cancellationToken);

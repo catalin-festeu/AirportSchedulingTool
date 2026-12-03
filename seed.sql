@@ -51,7 +51,7 @@ CROSS JOIN LATERAL (VALUES
     ('104', seed.second_destination, seed.hub)
 ) AS route(number, origin, destination);
 
--- Each airline's first aircraft gets four flights and the other two get three each.
+-- Each airline's first two aircraft get seven flights and the third gets six.
 -- Each aircraft alternates between the outbound and return flight on its route.
 WITH numbered_aircraft AS (
     SELECT aircraft.*,
@@ -65,7 +65,7 @@ assignments AS (
                + leg.number * interval '2 hours 30 minutes' AS departure
     FROM numbered_aircraft AS aircraft
     JOIN "Airlines" AS airline ON airline."Id" = aircraft."AirlineCodeId"
-    CROSS JOIN LATERAL generate_series(0, CASE WHEN aircraft.aircraft_number = 1 THEN 3 ELSE 2 END) AS leg(number)
+    CROSS JOIN LATERAL generate_series(0, CASE WHEN aircraft.aircraft_number <= 2 THEN 6 ELSE 5 END) AS leg(number)
     JOIN "Flights" AS flight ON flight."AirlineId" = airline."Id"
         AND flight."FlightNumber" = airline."Code" ||
             (101 + ((aircraft.aircraft_number - 1) % 2) * 2 + leg.number % 2)::text
@@ -107,7 +107,7 @@ BEGIN
         (SELECT count(*) FROM "Flights"),
         (SELECT count(*) FROM "FlightSchedules"),
         (SELECT count(*) FROM "Bookings")
-    ) <> ROW(5, 15, 20, 50, 10) THEN
+    ) <> ROW(5, 15, 20, 100, 10) THEN
         RAISE EXCEPTION 'The seed did not generate the expected record counts.';
     END IF;
 

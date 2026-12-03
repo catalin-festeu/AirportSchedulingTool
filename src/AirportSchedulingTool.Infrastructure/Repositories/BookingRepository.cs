@@ -12,6 +12,13 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
                 .FirstOrDefaultAsync(booking => booking.Id == id, cancellationToken);
         }
 
+        public async Task<Booking?> GetByConfirmationCodeAsync(
+            string confirmationCode, CancellationToken cancellationToken)
+        {
+            return await dbContext.Bookings.AsNoTracking()
+                .FirstOrDefaultAsync(booking => booking.ConfirmationCode == confirmationCode, cancellationToken);
+        }
+
         public async Task AddAsync(Booking booking, CancellationToken cancellationToken)
         {
             await dbContext.Bookings.AddAsync(booking, cancellationToken);

@@ -168,6 +168,44 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
             _unitOfWork.Verify(work => work.SaveChangesAsync(CancellationToken.None), Times.Once);
         }
 
+        [Fact]
+        public async Task GetByConfirmationCodeAsync_ExistingCode_ReturnsBooking()
+        {
+            // Arrange
+            using var cancellation = new CancellationTokenSource();
+            var booking = new Booking(Guid.NewGuid(), 2, "A1B2C3D4E5F6");
+            _bookings.Setup(repo => repo.GetByConfirmationCodeAsync(booking.ConfirmationCode, cancellation.Token))
+                .ReturnsAsync(booking);
+
+            // Act
+            var result = await _service.GetByConfirmationCodeAsync(booking.ConfirmationCode, cancellation.Token);
+
+            // Assert
+            Assert.True(result.IsSuccess);
+            Assert.Equal(booking.Id, result.Value.Id);
+            Assert.Equal(booking.FlightScheduleId, result.Value.ScheduleId);
+            Assert.Equal(booking.Quantity, result.Value.Quantity);
+            Assert.Equal(booking.ConfirmationCode, result.Value.ConfirmationCode);
+            VerifyNoWrite();
+        }
+
+        [Fact]
+        public async Task GetByConfirmationCodeAsync_UnknownCode_ReturnsNotFound()
+        {
+            // Arrange
+            const string confirmationCode = "000000000000";
+            var token = CancellationToken.None;
+            _bookings.Setup(repo => repo.GetByConfirmationCodeAsync(confirmationCode, token))
+                .ReturnsAsync((Booking?)null);
+
+            // Act
+            var result = await _service.GetByConfirmationCodeAsync(confirmationCode, token);
+
+            // Assert
+            Assert.Equal(BookingErrors.NotFound, result.Error);
+            VerifyNoWrite();
+        }
+
         private void VerifyNoWrite()
         {
             _bookings.Verify(repo => repo.AddAsync(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);

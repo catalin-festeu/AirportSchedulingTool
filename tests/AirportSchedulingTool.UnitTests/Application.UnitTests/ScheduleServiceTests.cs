@@ -78,19 +78,23 @@ namespace AirportSchedulingTool.UnitTests.Application.UnitTests
         [Fact]
         public async Task CreateAsync_SerializationFailureDuringCommit_ReturnsConflictAndDisposesTransaction()
         {
+            //Arrange
             var flight = CreateFlight();
             var aircraft = CreateAircraft(flight.AirlineId);
             var departure = new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero);
             var command = new CreateScheduleCommand(flight.Id, aircraft.Id, departure, departure.AddHours(3));
             var token = CancellationToken.None;
             var serializationFailure = new InvalidOperationException();
+            
             _flights.Setup(repo => repo.GetByIdAsync(flight.Id, token)).ReturnsAsync(flight);
             _aircraft.Setup(repo => repo.GetByIdAsync(aircraft.Id, token)).ReturnsAsync(aircraft);
             _transaction.Setup(transaction => transaction.CommitAsync(token)).ThrowsAsync(serializationFailure);
             _transactionManager.Setup(manager => manager.IsSerializationFailure(serializationFailure)).Returns(true);
 
+            //Act
             var result = await _service.CreateAsync(command, token);
 
+            //Assert
             Assert.Equal(ScheduleErrors.ConcurrentModification, result.Error);
             _transactionManager.Verify(manager => manager.BeginSerializableAsync(token), Times.Once);
             _transaction.Verify(transaction => transaction.DisposeAsync(), Times.Once);

@@ -1,6 +1,6 @@
 namespace AirportSchedulingTool.Application.Commands
 {
-    public sealed record CreateAircraftCommand(
+    public record CreateAircraftCommand(
         Guid AirlineId,
         string Model,
         string AircraftCode,

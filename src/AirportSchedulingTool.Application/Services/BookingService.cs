@@ -75,6 +75,15 @@ namespace AirportSchedulingTool.Application.Services
                 : Result<BookingResponse>.Success(ToResponse(booking));
         }
 
+        public async Task<Result<BookingResponse>> GetByConfirmationCodeAsync(
+            string confirmationCode, CancellationToken cancellationToken)
+        {
+            var booking = await bookingRepository.GetByConfirmationCodeAsync(confirmationCode, cancellationToken);
+            return booking is null
+                ? Result<BookingResponse>.Failure(BookingErrors.NotFound)
+                : Result<BookingResponse>.Success(ToResponse(booking));
+        }
+
         private static BookingResponse ToResponse(Booking booking)
         {
             return new BookingResponse(booking.Id, booking.FlightScheduleId, booking.Quantity, booking.ConfirmationCode);
