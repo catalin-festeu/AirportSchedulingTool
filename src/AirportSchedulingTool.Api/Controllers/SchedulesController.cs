@@ -23,18 +23,9 @@ namespace AirportSchedulingTool.Api.Controllers
              CancellationToken cancellationToken)
         {
             var result = await service.CreateAsync(command, cancellationToken);
-
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return CreatedAtAction(nameof(GetById), 
-                new { id = result.Value }, result.Value);
+            return result.IsFailure
+                ? ApiErrors.ToProblem(result.Error)
+                : CreatedAtAction(nameof(GetById), new { id = result.Value }, result.Value);
         }
 
         [HttpPut("{id}")]
@@ -46,16 +37,7 @@ namespace AirportSchedulingTool.Api.Controllers
         {
             var command = new UpdateScheduleCommand(id, request.AircraftId, request.Departure, request.Arrival);
             var result = await service.UpdateAsync(command, cancellationToken);
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return NoContent();
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : NoContent();
         }
 
         [HttpDelete("{id}")]
@@ -65,16 +47,7 @@ namespace AirportSchedulingTool.Api.Controllers
         public async Task<IActionResult> Delete([FromRoute] Guid id, CancellationToken cancellationToken)
         {
             var result = await service.DeleteAsync(id, cancellationToken);
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return NoContent();
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : NoContent();
         }
 
         [HttpGet("{id}")]
@@ -83,16 +56,7 @@ namespace AirportSchedulingTool.Api.Controllers
         public async Task<ActionResult<ScheduleResponse>> GetById([FromRoute] Guid id, CancellationToken cancellationToken)
         {
             var result = await service.GetByIdAsync(id, cancellationToken);
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return Ok(result.Value);
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : Ok(result.Value);
         }
 
         [HttpGet]
@@ -103,5 +67,6 @@ namespace AirportSchedulingTool.Api.Controllers
         {
             return Ok(await service.SearchAsync(query, cancellationToken));
         }
+
     }
 }

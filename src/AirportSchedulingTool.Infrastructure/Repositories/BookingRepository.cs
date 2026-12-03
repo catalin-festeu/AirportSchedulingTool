@@ -19,7 +19,8 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
                 .FirstOrDefaultAsync(booking => booking.ConfirmationCode == confirmationCode, cancellationToken);
         }
 
-        public async Task AddAsync(Booking booking, CancellationToken cancellationToken)
+        public async Task AddAsync(
+            Booking booking, CancellationToken cancellationToken)
         {
             await dbContext.Bookings.AddAsync(booking, cancellationToken);
         }

@@ -19,17 +19,9 @@ namespace AirportSchedulingTool.Api.Controllers
             [FromBody] CreateFlightCommand command, CancellationToken cancellationToken)
         {
             var result = await service.CreateAsync(command, cancellationToken);
-
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
+            return result.IsFailure
+                ? ApiErrors.ToProblem(result.Error)
+                : CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
         }
 
         [HttpGet("{id}")]
@@ -38,16 +30,7 @@ namespace AirportSchedulingTool.Api.Controllers
         public async Task<ActionResult<FlightResponse>> GetById([FromRoute] Guid id, CancellationToken cancellationToken)
         {
             var result = await service.GetByIdAsync(id, cancellationToken);
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return Ok(result.Value);
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : Ok(result.Value);
         }
     }
 }
