@@ -21,13 +21,9 @@ namespace AirportSchedulingTool.Api.Controllers
             [FromBody] CreateBookingCommand command, CancellationToken cancellationToken)
         {
             var result = await service.CreateAsync(command, cancellationToken);
-
-            if (result.IsFailure)
-            {
-                return ToProblem(result.Error);
-            }
-
-            return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
+            return result.IsFailure
+                ? ApiErrors.ToProblem(result.Error)
+                : CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
         }
 
         [HttpGet("{id}")]
@@ -36,7 +32,7 @@ namespace AirportSchedulingTool.Api.Controllers
         public async Task<ActionResult<BookingResponse>> GetById([FromRoute] Guid id, CancellationToken cancellationToken)
         {
             var result = await service.GetByIdAsync(id, cancellationToken);
-            return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : Ok(result.Value);
         }
 
         [HttpGet]
@@ -46,7 +42,7 @@ namespace AirportSchedulingTool.Api.Controllers
             [FromQuery] string confirmationCode, CancellationToken cancellationToken)
         {
             var result = await service.GetByConfirmationCodeAsync(confirmationCode, cancellationToken);
-            return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+            return result.IsFailure ? ApiErrors.ToProblem(result.Error) : Ok(result.Value);
         }
 
         private ObjectResult ToProblem(Error error) =>

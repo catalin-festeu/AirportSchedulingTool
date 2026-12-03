@@ -30,6 +30,8 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - 8080:8080
+    volumes:
+      - ./logs:/logs
     depends_on:
       airport-tool-init:
         condition: service_completed_successfully
