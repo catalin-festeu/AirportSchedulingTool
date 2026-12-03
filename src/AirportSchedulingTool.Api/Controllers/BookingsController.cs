@@ -1,5 +1,6 @@
 using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Api.Common;
+using AirportSchedulingTool.Application.Common.Results;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Application.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -43,5 +44,11 @@ namespace AirportSchedulingTool.Api.Controllers
             var result = await service.GetByConfirmationCodeAsync(confirmationCode, cancellationToken);
             return result.IsFailure ? ApiErrors.ToProblem(result.Error) : Ok(result.Value);
         }
+
+        private ObjectResult ToProblem(Error error) =>
+            Problem(
+                statusCode: ApiErrors.StatusCodeFor(error.Kind),
+                detail: error.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = error.Code });
     }
 }
