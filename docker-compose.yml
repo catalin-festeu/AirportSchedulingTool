@@ -31,10 +31,11 @@ services:
     ports:
       - 8080:8080
     volumes:
-      - ./logs:/logs
+      - api_logs:/logs
     depends_on:
       airport-tool-init:
         condition: service_completed_successfully
 
 volumes:
   postgres_data:
+  api_logs:

@@ -27,12 +27,18 @@ A typical write follows: controller → application service → domain entity an
 
 
 ### Observability
-To follow API logs:
+
+Use this command to follow the API’s console logs.
+
 ```bash
 docker compose logs -f airport-tool-api
 ```
-Logs are written to the container console. 
-Also, Compose will create the local *logs* directory on startup, and the API’s rolling log files will appear there.
+
+Serilog also writes rolling files to a Docker volume that survives container recreation. With the stack running, use this command to copy the files to a local `logs` directory.
+
+```bash
+docker compose cp airport-tool-api:/logs/. ./logs
+```
 
 ### Tests
 Unit tests cover domain rules and application services. Integration tests use Testcontainers to start PostgreSQL 18, create an isolated database for each test, and apply the EF Core migrations. The fixture removes the container after the suite.
