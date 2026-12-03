@@ -10,25 +10,21 @@ using AirportSchedulingTool.Infrastructure;
 using AirportSchedulingTool.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace AirportSchedulingTool.IntegrationTests
 {
-    public sealed class BookingPersistenceTests : IAsyncLifetime
+    [Collection(PostgreSqlCollection.Name)]
+    public class BookingPersistenceTests(PostgreSqlFixture postgres) : IAsyncLifetime
     {
         private DbContextOptions<AirportDbContext> _options = null!;
+        private TestDatabase _database = null!;
 
         public async Task InitializeAsync()
         {
-            var connectionString = new NpgsqlConnectionStringBuilder(
-                Environment.GetEnvironmentVariable(PostgreSqlFactAttribute.ConnectionStringVariable))
-            {
-                Database = $"airport_booking_tests_{Guid.NewGuid():N}",
-                Pooling = false
-            };
+            _database = await postgres.CreateDatabaseAsync();
 
             _options = new DbContextOptionsBuilder<AirportDbContext>()
-                .UseNpgsql(connectionString.ConnectionString)
+                .UseNpgsql(_database.ConnectionString)
                 .Options;
 
             await using var db = CreateContext();
@@ -37,11 +33,10 @@ namespace AirportSchedulingTool.IntegrationTests
 
         public async Task DisposeAsync()
         {
-            await using var db = CreateContext();
-            await db.Database.EnsureDeletedAsync();
+            await _database.DisposeAsync();
         }
 
-        [PostgreSqlFact]
+        [Fact]
         public async Task CreateAsync_TwoRequestsCompeteForLastSeat_SavesExactlyOneBooking()
         {
             // Arrange
@@ -58,6 +53,7 @@ namespace AirportSchedulingTool.IntegrationTests
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<IUnitOfWork>(provider =>
                 new GatedUnitOfWork(new UnitOfWork(provider.GetRequiredService<AirportDbContext>()), saveGate));
+
             await using var provider = services.BuildServiceProvider();
             await using var firstScope = provider.CreateAsyncScope();
             await using var secondScope = provider.CreateAsyncScope();
@@ -81,13 +77,14 @@ namespace AirportSchedulingTool.IntegrationTests
             Assert.Equal(0, savedSchedule.RemainingSeats);
         }
 
-        [PostgreSqlFact]
+        [Fact]
         public async Task SaveChangesAsync_DuplicateConfirmationCode_LeavesInventoryUnchanged()
         {
             // Arrange
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var token = timeout.Token;
             var scheduleId = await SeedScheduleAsync(TimeProvider.System.GetUtcNow().AddDays(1), token, seatCapacity: 2);
+
             const string confirmationCode = "A1B2C3D4E5F6";
             await using (var seedDb = CreateContext())
             {
@@ -136,7 +133,7 @@ namespace AirportSchedulingTool.IntegrationTests
             return schedule.Id;
         }
 
-        private sealed class SaveGate
+        private class SaveGate
         {
             private readonly TaskCompletionSource _bothReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             private int _readyCount;
@@ -152,7 +149,7 @@ namespace AirportSchedulingTool.IntegrationTests
             }
         }
 
-        private sealed class GatedUnitOfWork(IUnitOfWork inner, SaveGate gate) : IUnitOfWork
+        private class GatedUnitOfWork(IUnitOfWork inner, SaveGate gate) : IUnitOfWork
         {
             public async Task SaveChangesAsync(CancellationToken cancellationToken)
             {
@@ -162,16 +159,4 @@ namespace AirportSchedulingTool.IntegrationTests
         }
     }
 
-    public sealed class PostgreSqlFactAttribute : FactAttribute
-    {
-        public const string ConnectionStringVariable = "AIRPORT_TEST_POSTGRES";
-
-        public PostgreSqlFactAttribute()
-        {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionStringVariable)))
-            {
-                Skip = $"Set {ConnectionStringVariable} to a PostgreSQL test server connection string with database creation access.";
-            }
-        }
-    }
 }

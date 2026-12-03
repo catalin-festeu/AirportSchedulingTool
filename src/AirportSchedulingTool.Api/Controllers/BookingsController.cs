@@ -1,5 +1,6 @@
 using AirportSchedulingTool.Application.Commands;
 using AirportSchedulingTool.Api.Common;
+using AirportSchedulingTool.Application.Common.Results;
 using AirportSchedulingTool.Application.Responses;
 using AirportSchedulingTool.Application.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -23,11 +24,7 @@ namespace AirportSchedulingTool.Api.Controllers
 
             if (result.IsFailure)
             {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+                return ToProblem(result.Error);
             }
 
             return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
@@ -39,16 +36,23 @@ namespace AirportSchedulingTool.Api.Controllers
         public async Task<ActionResult<BookingResponse>> GetById([FromRoute] Guid id, CancellationToken cancellationToken)
         {
             var result = await service.GetByIdAsync(id, cancellationToken);
-            if (result.IsFailure)
-            {
-                var error = result.Error;
-                return Problem(
-                    statusCode: ApiErrors.StatusCodeFor(error.Kind),
-                    detail: error.Message,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code });
-            }
-
-            return Ok(result.Value);
+            return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
         }
+
+        [HttpGet]
+        [ProducesResponseType<BookingResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        public async Task<ActionResult<BookingResponse>> GetByConfirmationCode(
+            [FromQuery] string confirmationCode, CancellationToken cancellationToken)
+        {
+            var result = await service.GetByConfirmationCodeAsync(confirmationCode, cancellationToken);
+            return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+        }
+
+        private ObjectResult ToProblem(Error error) =>
+            Problem(
+                statusCode: ApiErrors.StatusCodeFor(error.Kind),
+                detail: error.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = error.Code });
     }
 }

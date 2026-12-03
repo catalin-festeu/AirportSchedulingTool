@@ -6,6 +6,8 @@ namespace AirportSchedulingTool.Application.Abstractions
     {
         Task<Booking?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+        Task<Booking?> GetByConfirmationCodeAsync(string confirmationCode, CancellationToken cancellationToken);
+
         Task AddAsync(Booking booking, CancellationToken cancellationToken);
     }
 }
