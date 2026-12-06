@@ -6,14 +6,14 @@
 AirportSchedulingTool is a .NET 10 API for managing airlines, aircraft, flights, schedules, and bookings. It's meant to resemble on a smaller scale a system that would be used at an airport level for planning flights, with very simplified rules.
 It uses PostgreSQL with EF Core for persisting data.
 
-*AI usage disclosure*: I have used OpenAI Codex when working on the application within a pair-programming paradigm. I was the main code writer, while using AI to plan, validate, search information and review, mainly through a dedicated skill that was routing the searches to certain authoritative resources for best practices and useful working patterns with .NET. A more heavy usage was done on Integration Test where there was a lot of boilerplate to create the tests for the DBs and also for the seed.sql script which was entirely generated.
+*AI usage disclosure*: I have used OpenAI Codex when working on the application within a pair-programming paradigm. I was the main code writer, while using AI to plan, validate, search information and review, mainly through a dedicated skill that was routing the searches to certain authoritative resources for best practices and useful working patterns with .NET. A more heavy usage was done on Integration Test where there was a lot of boilerplate to create the tests for the DB, although it would require more simplification and refactoring. The seed.sql script was entirely generated (as it's not critical to)
 
 
 ### Features and Business Rules
 The API supports creating and retrieving airlines, aircraft, flights, schedules, and bookings. Airlines and aircraft can also be listed. Schedules can be searched by route and departure date, updated, or deleted.
 
-Schedule assignments enforce a 30-minute turnaround between non-canceled flights. Schedule creation and updates use serializable transactions and row-version checks to detect concurrent changes. Bookings reserve seats on schedules that have not departed or been canceled. Schedules with bookings cannot be deleted in the current version of the application.
-
+Schedule assignments enforce a 30-minute turnaround between non-canceled flights. Schedule creation and updates use serializable transactions and row-version checks to detect concurrent changes on the same schedule. Bookings reserve seats on schedules that have not departed or been canceled. Schedules with bookings cannot be deleted in the current version of the application.
+The application also guards against concurrent bookings on a single remaining seat of a schedule.
 
 
 ### Architecture
@@ -51,7 +51,7 @@ dotnet test tests/AirportSchedulingTool.IntegrationTests
 
 ### How to run locally
 
-Start Docker Desktop(or anything else that would give you access to Docker Daemon) and create a `.env` file in the repository root with these local PostgreSQL settings.
+Start Docker Desktop(or anything else that would give you access to Docker Daemon; ideally on Windows, the containers should be run on WSL mode, as we run a bash script during startup) and create a `.env` file in the repository root with these local PostgreSQL settings. Please, let me know if it's not working properly.
 
 ```dotenv
 POSTGRES_DB=airport
