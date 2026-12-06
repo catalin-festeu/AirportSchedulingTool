@@ -51,7 +51,7 @@ dotnet test tests/AirportSchedulingTool.IntegrationTests
 
 ### How to run locally
 
-Start Docker Desktop(or anything else that would give you access to Docker Daemon; ideally on Windows, the containers should be run on WSL mode, as we run a bash script during startup) and create a `.env` file in the repository root with these local PostgreSQL settings. Please, let me know if it's not working properly.
+Start Docker Desktop(or anything else that would give you access to Docker, like Rancher Desktop; ideally on Windows, the containers should be run on WSL mode, as we run a bash script during startup) and create a `.env` file in the repository root with these local PostgreSQL settings. Please, let me know if it's not working properly.
 
 ```dotenv
 POSTGRES_DB=airport
