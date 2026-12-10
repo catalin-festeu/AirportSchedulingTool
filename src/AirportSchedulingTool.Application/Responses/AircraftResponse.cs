@@ -1,6 +1,6 @@
 namespace AirportSchedulingTool.Application.Responses
 {
-    public sealed record AircraftResponse(
+    public record AircraftResponse(
         Guid Id,
         string Model,
         string AircraftCode,
