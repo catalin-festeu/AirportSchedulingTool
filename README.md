@@ -6,7 +6,7 @@
 AirportSchedulingTool is a .NET 10 API for managing airlines, aircraft, flights, schedules, and bookings. It's meant to resemble on a smaller scale a system that would be used at an airport level for planning flights, with very simplified rules.
 It uses PostgreSQL with EF Core for persisting data.
 
-*AI usage disclosure*: I have used OpenAI Codex when working on the application within a pair-programming paradigm. I was the main code writer, while using AI to plan, validate, search information and review, mainly through a dedicated skill that was routing the searches to certain authoritative resources for best practices and useful working patterns with .NET. A more heavy usage was done on Integration Test where there was a lot of boilerplate to create the tests for the DB, although it would require more simplification and refactoring. The seed.sql script was entirely generated (as it's not critical to)
+*AI usage disclosure*: I have used OpenAI Codex when working on the application within a pair-programming paradigm. I was the main code writer, while using AI to plan, validate, search information and review, mainly through a dedicated skill that was routing the searches to certain authoritative resources for best practices and useful working patterns with .NET. A more heavy usage was done on Integration Test where there was a lot of boilerplate to create the tests for the DB, although it would require more simplification and refactoring. The seed.sql script was entirely generated (as it's not critical to the application). 
 
 
 ### Features and Business Rules
