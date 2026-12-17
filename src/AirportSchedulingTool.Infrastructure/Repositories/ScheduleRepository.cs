@@ -20,7 +20,7 @@ namespace AirportSchedulingTool.Infrastructure.Repositories
 
         public async Task<FlightSchedule?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken)
         {
-            return await dbContext.FlightSchedules.AsTracking()
+            return await dbContext.FlightSchedules
                 .FirstOrDefaultAsync(schedule => schedule.Id == id, cancellationToken);
         }
 
